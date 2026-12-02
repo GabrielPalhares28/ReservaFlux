@@ -1,0 +1,30 @@
+{
+  "name": "reservaflux",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/express": "^5.0.3",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.1.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "description": "Protótipo ReservaFlux com Node.js, TypeScript e Express. O armazenamento é um\r arquivo JSON local; nenhuma disponibilidade é consultada nem hospedagem é\r confirmada automaticamente.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
