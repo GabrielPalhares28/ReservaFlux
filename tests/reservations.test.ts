@@ -42,6 +42,122 @@ describe("solicitações de reserva", () => {
     expect(readFileSync(dataFilePath, "utf8")).toBe("[]\n");
   });
 
+  it("mantém os dados da sessão entre mensagens e cria a solicitação ao completar", async () => {
+    const app = createApp(dataFilePath);
+    const first = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        message: "Quero reservar para duas pessoas",
+        details: { guestCount: 2 },
+      });
+
+    expect(first.status).toBe(200);
+    expect(first.body.sessionId).toBeTruthy();
+    expect(first.body.missingFields).toContain("guestName");
+
+    const second = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        sessionId: first.body.sessionId,
+        message: "Ana Silva, de 12 a 15 de janeiro",
+        details: {
+          guestName: "Ana Silva",
+          checkInDate: dateFromToday(30),
+          checkOutDate: dateFromToday(33),
+        },
+      });
+
+    expect(second.status).toBe(200);
+    expect(second.body.sessionId).toBe(first.body.sessionId);
+    expect(second.body.missingFields).toEqual(["guestEmail"]);
+    expect(readFileSync(dataFilePath, "utf8")).toBe("[]\n");
+
+    const third = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        sessionId: first.body.sessionId,
+        message: "ana@example.com",
+        details: { guestEmail: "ana@example.com" },
+      });
+
+    expect(third.status).toBe(201);
+    expect(third.body.reservation.status).toBe("pending_confirmation");
+    expect(third.body.reservation.details).toEqual({
+      guestName: "Ana Silva",
+      guestEmail: "ana@example.com",
+      checkInDate: dateFromToday(30),
+      checkOutDate: dateFromToday(33),
+      guestCount: 2,
+    });
+
+    const repeated = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        sessionId: first.body.sessionId,
+        message: "Outra mensagem",
+        details: {},
+      });
+    expect(repeated.status).toBe(409);
+  });
+
+  it("isola sessões e permite corrigir um dado sem reenviar os demais", async () => {
+    const app = createApp(dataFilePath);
+    const first = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        message: "Quero fazer uma reserva",
+        details: { guestCount: 1, guestEmail: "ana@example.com" },
+      });
+    const second = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        message: "Quero fazer outra reserva",
+        details: { guestCount: 3 },
+      });
+
+    expect(first.body.sessionId).not.toBe(second.body.sessionId);
+    expect(first.body.missingFields).not.toContain("guestCount");
+    expect(second.body.missingFields).toContain("guestEmail");
+
+    const invalidCorrection = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        sessionId: first.body.sessionId,
+        message: "Corrigindo meu e-mail",
+        details: { guestEmail: "email-invalido" },
+      });
+    expect(invalidCorrection.status).toBe(422);
+
+    const corrected = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        sessionId: first.body.sessionId,
+        message: "Corrigindo meu e-mail",
+        details: {
+          guestEmail: "ana.silva@example.com",
+          guestName: "Ana Silva",
+          checkInDate: dateFromToday(40),
+          checkOutDate: dateFromToday(43),
+        },
+      });
+
+    expect(corrected.status).toBe(201);
+    expect(corrected.body.reservation.details.guestEmail).toBe(
+      "ana.silva@example.com",
+    );
+
+    const secondUpdate = await request(app)
+      .post("/api/reservation-requests")
+      .send({
+        sessionId: second.body.sessionId,
+        message: "Minha reserva é para outra pessoa",
+        details: { guestName: "Bruno Silva" },
+      });
+    expect(secondUpdate.status).toBe(200);
+    expect(secondUpdate.body.missingFields).toContain("guestEmail");
+    expect(readFileSync(dataFilePath, "utf8")).not.toContain("Bruno Silva");
+  });
+
   it("rejeita dados inválidos sem criar uma solicitação", async () => {
     const response = await request(createApp(dataFilePath))
       .post("/api/reservation-requests")

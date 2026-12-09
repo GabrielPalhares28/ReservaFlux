@@ -14,12 +14,15 @@ function getErrorType(error: unknown): string | undefined {
   return undefined;
 }
 
-export function createApp(dataFilePath?: string) {
+export function createApp(
+  dataFilePath?: string,
+  sessionsFilePath?: string,
+) {
   const app = express();
   app.use(express.json({ limit: "16kb" }));
   app.use(
     "/api/reservation-requests",
-    createReservationsRouter(dataFilePath),
+    createReservationsRouter(dataFilePath, sessionsFilePath),
   );
   app.use((_request, response) => {
     response.status(404).json({ error: "Rota não encontrada." });
