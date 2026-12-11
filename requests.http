@@ -1,0 +1,16 @@
+### Criar solicitação de reserva
+POST http://localhost:3000/api/reservation-requests
+Content-Type: application/json
+
+{
+  "message": "Quero reservar um quarto",
+  "details": {
+    "guestName": "Marina Teste",
+    "guestEmail": "marina@example.com",
+    "checkInDate": "2026-12-20",
+    "checkOutDate": "2026-12-22",
+    "guestCount": 2
+  }
+}
+### Consultar reserva
+GET http://localhost:3000/api/reservation-requests/b618e694-1647-4581-8b5f-46cd71be6dda
